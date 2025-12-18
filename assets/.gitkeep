@@ -1,0 +1,9 @@
+# Assets folder for app icons
+# Place these files here:
+# - icon.png (512x512 for Linux)
+# - icon.ico (Windows)
+# - icon.icns (macOS)
+# 
+# You can generate icons from a PNG using:
+# https://cloudconvert.com/png-to-ico
+# https://cloudconvert.com/png-to-icns

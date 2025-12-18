@@ -1,0 +1,41 @@
+directories:
+  output: C:\Users\USER\Desktop\bot1\release\win-2025-12-18T07-46-05-722Z
+  buildResources: assets
+appId: com.aichatbot.setup
+productName: AI Chatbot Setup
+files:
+  - filter:
+      - dist/**/*
+      - electron/**/*
+      - package.json
+protocols:
+  name: salla-chatbot
+  schemes:
+    - salla-chatbot
+win:
+  target:
+    - portable
+  signAndEditExecutable: false
+nsis:
+  oneClick: true
+mac:
+  target:
+    - dmg
+    - zip
+  icon: assets/icon.icns
+  category: public.app-category.utilities
+dmg:
+  contents:
+    - x: 130
+      'y': 220
+    - x: 410
+      'y': 220
+      type: link
+      path: /Applications
+linux:
+  target:
+    - AppImage
+    - deb
+  icon: assets/icon.png
+  category: Utility
+electronVersion: 28.3.3
