@@ -23,11 +23,15 @@ export default function App() {
   const APPWRITE_ENDPOINT = 'https://fra.cloud.appwrite.io/v1';
   const APPWRITE_PROJECT_ID = '693a82020031caca9127';
   
-  // OAuth Appwrite Function URL
-  // IMPORTANT: This must match the Function Domain you see in Appwrite (Domains tab)
+  // Determine redirect URI based on environment
+  const isWebApp = !window.electron && window.location.hostname !== 'localhost';
+  const REDIRECT_URI = isWebApp 
+    ? window.location.origin + window.location.pathname  // For web: current page
+    : 'https://693d2e2800063180744f6.fra.appwrite.run';  // For desktop: Appwrite Function
+  
+  // OAuth Appwrite Function URL (for polling)
   const OAUTH_FUNCTION_URL = 'https://693d2e2800063180744f6.fra.appwrite.run';
   const OAUTH_BASE_URL = OAUTH_FUNCTION_URL.replace(/\/+$/, '');
-  const OAUTH_CALLBACK_URL = `${OAUTH_BASE_URL}`;
   const GET_OAUTH_CODE_URL = `${OAUTH_BASE_URL}`;
   
   const REGISTER_FUNCTION_URL = `${APPWRITE_ENDPOINT}/functions/store-register/executions`;
@@ -63,8 +67,26 @@ export default function App() {
     },
   ];
 
-  // Listen for OAuth callback
+  // Listen for OAuth callback - both Electron and web-based
   useEffect(() => {
+    // Check if we're returning from OAuth callback (web flow)
+    const urlParams = new URLSearchParams(window.location.search);
+    const callbackCode = urlParams.get('code');
+    const callbackState = urlParams.get('state');
+    const callbackError = urlParams.get('error');
+    
+    if (callbackCode && callbackState) {
+      handleOAuthSuccess(callbackCode, callbackState);
+      // Clean up URL
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (callbackError) {
+      const errorDesc = urlParams.get('error_description');
+      setError(decodeURIComponent(errorDesc || callbackError));
+      setStep('error');
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+
+    // Electron-based OAuth listener
     if (window.electron?.onOAuthCallback) {
       window.electron.onOAuthCallback((data) => {
         if (data.code) {
@@ -91,14 +113,18 @@ export default function App() {
     localStorage.setItem('oauth_state', state);
     localStorage.setItem('oauth_platform', 'salla');
 
-    // Use Appwrite function as redirect_uri (not localhost)
-    const authUrl = `${SALLA_AUTH_URL}?client_id=${SALLA_CLIENT_ID}&redirect_uri=${encodeURIComponent(OAUTH_CALLBACK_URL)}&scope=${encodeURIComponent(scope)}&response_type=code&state=${state}`;
+    // Use the appropriate redirect URI based on environment
+    const authUrl = `${SALLA_AUTH_URL}?client_id=${SALLA_CLIENT_ID}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&scope=${encodeURIComponent(scope)}&response_type=code&state=${state}`;
 
-    window.electron?.openExternalLink(authUrl);
-    setStep('waiting');
-    
-    // Start polling for the OAuth code
-    pollOAuthCode(state);
+    // If Electron is available, use openExternalLink + polling
+    if (window.electron?.openExternalLink) {
+      window.electron.openExternalLink(authUrl);
+      setStep('waiting');
+      pollOAuthCode(state);
+    } else {
+      // Web flow - redirect directly (no polling needed, Salla will redirect back with code in URL)
+      window.location.href = authUrl;
+    }
   };
 
   // Poll OAuth Server for the OAuth code
